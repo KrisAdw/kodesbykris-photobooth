@@ -11,6 +11,8 @@ Human-facing docs are in `README.md`.
 - **Phone and desktop are equally important.** Check every UI change at ~390×844 and ~1280×800.
 - **Style:** kawaii, pastel, soft and rounded. Use the tokens and component classes in `src/styles/theme.css`
   (`.btn-primary`, `.btn-secondary`, `.btn-danger`, `.chip`, `.card`, …) instead of one-off colours.
+- **Light mode only.** `color-scheme: only light` (in `index.html` and `theme.css`) stops phones in dark mode from
+  auto-darkening the UI. Don't add `dark:` variants or remove it.
 - **UI copy is English.** Keep it short and playful.
 - **No brand names** for filters, frames or stickers (e.g. "Portrait 400", not a film brand).
 

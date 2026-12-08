@@ -22,6 +22,10 @@
 }
 
 @layer base {
+  :root {
+    /* Always light: stops phones in dark mode from auto-darkening the pastel UI */
+    color-scheme: only light;
+  }
   html,
   body,
   #root {
