@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FRAMES, type FrameId } from '../lib/frames'
 import type { Layout } from '../lib/layouts'
 import { renderFramePreview } from '../lib/compose'
+import { useDragScroll } from '../lib/dragScroll'
 
 const THEMES = FRAMES.filter((f) => f.category === 'theme')
 
@@ -16,6 +17,7 @@ export default function ThemePicker({
   onChange: (id: FrameId) => void
 }) {
   const [previews, setPreviews] = useState<Record<string, string>>({})
+  const dragRef = useDragScroll<HTMLDivElement>()
 
   useEffect(() => {
     let live = true
@@ -34,6 +36,7 @@ export default function ThemePicker({
 
   return (
     <div
+      ref={dragRef}
       className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pt-1 pb-2 lg:flex-wrap"
       role="radiogroup"
       aria-label="Themed frames"

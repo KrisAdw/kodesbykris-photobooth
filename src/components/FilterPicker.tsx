@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CATEGORIES, FILTERS, getFilter, type FilterCategory, type FilterId } from '../lib/filters'
 import { renderToCanvas, type Source } from '../lib/gl'
+import { useDragScroll } from '../lib/dragScroll'
 
 type Props = {
   value: FilterId
@@ -67,6 +68,8 @@ function fallbackSample() {
 export default function FilterPicker({ value, strength, onChange, onStrength, sample, sampleKey = 0, disabled }: Props) {
   const [category, setCategory] = useState<FilterCategory>(() => getFilter(value).category)
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
+  const catsRef = useDragScroll<HTMLDivElement>()
+  const listRef = useDragScroll<HTMLDivElement>()
   const list = useMemo(() => FILTERS.filter((f) => f.category === category), [category])
 
   // Render this category's thumbnails from the current sample.
@@ -87,7 +90,12 @@ export default function FilterPicker({ value, strength, onChange, onStrength, sa
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5" role="tablist" aria-label="Filter categories">
+      <div
+        ref={catsRef}
+        className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5"
+        role="tablist"
+        aria-label="Filter categories"
+      >
         {CATEGORIES.map((c) => (
           <button
             key={c.id}
@@ -103,6 +111,7 @@ export default function FilterPicker({ value, strength, onChange, onStrength, sa
       </div>
 
       <div
+        ref={listRef}
         className="no-scrollbar -mx-1 flex gap-2.5 overflow-x-auto px-1 pt-1 pb-1 lg:grid lg:grid-cols-4 lg:overflow-visible"
         role="radiogroup"
         aria-label="Filters"

@@ -123,3 +123,11 @@
 .no-scrollbar {
   scrollbar-width: none;
 }
+/* a row being dragged sideways with the mouse (useDragScroll) */
+[data-dragging] {
+  cursor: grabbing;
+  user-select: none;
+}
+[data-dragging] * {
+  cursor: grabbing;
+}

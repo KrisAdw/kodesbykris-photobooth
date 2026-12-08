@@ -10,6 +10,7 @@ import { canvasToBlob, composeStrip, loadFonts } from '../lib/compose'
 import { chime } from '../lib/sound'
 import FilterPicker from '../components/FilterPicker'
 import ThemePicker from '../components/ThemePicker'
+import { useDragScroll } from '../lib/dragScroll'
 
 type Tab = 'frame' | 'filter' | 'stickers' | 'text' | 'draw'
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
@@ -112,6 +113,7 @@ export default function Decorate() {
   const centerX = (layout.cutLines?.[0] ?? layout.width) / 2
 
   const [tab, setTab] = useState<Tab>('stickers')
+  const tabsRef = useDragScroll<HTMLDivElement>()
   const [base, setBase] = useState<HTMLCanvasElement | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -366,7 +368,7 @@ export default function Decorate() {
 
       {/* tools */}
       <aside className="card flex min-w-0 flex-col gap-4 p-4 lg:max-h-[80dvh]">
-        <div className="no-scrollbar flex gap-1.5 overflow-x-auto" role="tablist">
+        <div ref={tabsRef} className="no-scrollbar flex gap-1.5 overflow-x-auto" role="tablist">
           {TABS.map((t) => (
             <button
               key={t.id}
