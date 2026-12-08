@@ -1,4 +1,5 @@
 import { COMMON } from './common'
+import { cropRect, type PhotoCrop } from '../crop'
 
 /**
  * Small WebGL1 filter engine. One fragment shader per filter, compiled lazily.
@@ -17,6 +18,8 @@ export type DrawOptions = {
   /** seconds; animated filters use it in the live preview */
   time?: number
   seed?: number
+  /** how the photo is framed (move / zoom / flip); default is the centred cover crop */
+  crop?: PhotoCrop | null
 }
 
 const VERTEX = /* glsl */ `
@@ -129,16 +132,15 @@ export class FilterRenderer {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
 
-    // cover crop: the part of the source that fills the output's aspect ratio
-    const outA = o.width / o.height
-    const srcA = sw / sh
-    const crop = srcA > outA ? [(1 - outA / srcA) / 2, 0, outA / srcA, 1] : [0, (1 - srcA / outA) / 2, 1, srcA / outA]
+    // the part of the source that fills the output's aspect ratio, moved and zoomed by the crop
+    const crop = cropRect(sw / sh, o.width / o.height, o.crop)
+    const flip = !!o.mirror !== !!o.crop?.flip
 
     gl.useProgram(p.prog)
     gl.uniform1i(p.u.u_img, 0)
     gl.uniform2f(p.u.u_res, o.width, o.height)
     gl.uniform4f(p.u.u_crop, crop[0], crop[1], crop[2], crop[3])
-    gl.uniform1f(p.u.u_mirror, o.mirror ? 1 : 0)
+    gl.uniform1f(p.u.u_mirror, flip ? 1 : 0)
     gl.uniform1f(p.u.u_strength, o.strength ?? 1)
     gl.uniform1f(p.u.u_time, o.time ?? 0)
     gl.uniform1f(p.u.u_seed, o.seed ?? 0)

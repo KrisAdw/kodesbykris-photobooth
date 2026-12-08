@@ -3,6 +3,7 @@ import { resolveFilterId, type FilterId } from '../lib/filters'
 import type { FrameId } from '../lib/frames'
 import type { LayoutId } from '../lib/layouts'
 import type { Facing } from '../lib/camera'
+import type { PhotoCrop } from '../lib/crop'
 import { setSoundEnabled } from '../lib/sound'
 
 export type Step = 'landing' | 'layout' | 'booth' | 'decorate' | 'result' | 'gallery'
@@ -27,6 +28,8 @@ type BoothState = {
   facing: Facing
   sound: boolean
   shots: (HTMLCanvasElement | null)[]
+  /** How each shot is framed in its slots (Decorate → Photos). Not saved between visits. */
+  crops: (PhotoCrop | null)[]
   items: DecorItem[]
   strokes: Stroke[]
   result: { blob: Blob; url: string; createdAt: number } | null
@@ -59,6 +62,7 @@ export const useBooth = create<BoothState>((set, get) => ({
   facing: 'user',
   sound: prefs.sound ?? true,
   shots: [],
+  crops: [],
   items: [],
   strokes: [],
   result: null,
@@ -75,7 +79,7 @@ export const useBooth = create<BoothState>((set, get) => ({
   },
   reset: () => {
     get().setResult(null)
-    set({ shots: [], items: [], strokes: [] })
+    set({ shots: [], crops: [], items: [], strokes: [] })
   },
 }))
 

@@ -1,4 +1,5 @@
 import type { FilterId } from './filters'
+import { cropKey, type PhotoCrop } from './crop'
 import { renderToCanvas } from './gl'
 import { getFrame, type ArtMap, type Frame, type FrameId } from './frames'
 import { ornamentScale, type Layout, type Rect } from './layouts'
@@ -14,6 +15,8 @@ export type ComposeOptions = {
   frame: FrameId
   caption: string
   showDate: boolean
+  /** How each shot is framed, by shot index (move / zoom / flip). Missing = centred. */
+  crops?: (PhotoCrop | null | undefined)[]
   /** Render smaller than full size (used for picker thumbnails). Default 1. */
   scale?: number
 }
@@ -43,13 +46,20 @@ function roundRect(ctx: CanvasRenderingContext2D, r: Rect, radius: number) {
 
 /** One filtered photo, cropped to the slot's size. Cached per filter and strength. */
 const photoCache = new WeakMap<HTMLCanvasElement, Map<string, HTMLCanvasElement>>()
-function filteredPhoto(shot: HTMLCanvasElement, slot: Rect, filter: FilterId, strength: number, seed: number) {
-  const key = `${filter}:${strength}:${slot.w}x${slot.h}:${seed}`
+function filteredPhoto(
+  shot: HTMLCanvasElement,
+  slot: Rect,
+  filter: FilterId,
+  strength: number,
+  seed: number,
+  crop?: PhotoCrop | null,
+) {
+  const key = `${filter}:${strength}:${slot.w}x${slot.h}:${seed}:${cropKey(crop)}`
   let byKey = photoCache.get(shot)
   if (!byKey) photoCache.set(shot, (byKey = new Map()))
   const hit = byKey.get(key)
   if (hit) return hit
-  const c = renderToCanvas(shot, filter, slot.w, slot.h, { strength: strength / 100, seed })
+  const c = renderToCanvas(shot, filter, slot.w, slot.h, { strength: strength / 100, seed, crop })
   byKey.set(key, c)
   return c
 }
@@ -148,7 +158,12 @@ export async function composeStrip(o: ComposeOptions): Promise<HTMLCanvasElement
     ctx.save()
     roundRect(ctx, slot, radius)
     ctx.clip()
-    if (shot) ctx.drawImage(filteredPhoto(shot, slot, o.filter, o.filterStrength ?? 100, slot.shot + 1), slot.x, slot.y)
+    if (shot)
+      ctx.drawImage(
+        filteredPhoto(shot, slot, o.filter, o.filterStrength ?? 100, slot.shot + 1, o.crops?.[slot.shot]),
+        slot.x,
+        slot.y,
+      )
     else drawPlaceholder(ctx, slot, slot.shot)
     ctx.restore()
   })

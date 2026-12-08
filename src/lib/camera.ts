@@ -31,42 +31,28 @@ export function stopStream(stream: MediaStream | null) {
   stream?.getTracks().forEach((t) => t.stop())
 }
 
-/** Grabs the current video frame, cropped to `aspect` (w/h), optionally mirrored. */
-export function captureFrame(video: HTMLVideoElement, aspect: number, mirror: boolean): HTMLCanvasElement {
-  const vw = video.videoWidth
-  const vh = video.videoHeight
-  let sw = vw
-  let sh = vw / aspect
-  if (sh > vh) {
-    sh = vh
-    sw = vh * aspect
-  }
+/** Grabs the whole current video frame, optionally mirrored. It is framed per slot later (see `lib/crop.ts`). */
+export function captureFrame(video: HTMLVideoElement, mirror: boolean): HTMLCanvasElement {
   const c = document.createElement('canvas')
-  c.width = Math.round(sw)
-  c.height = Math.round(sh)
+  c.width = video.videoWidth
+  c.height = video.videoHeight
   const ctx = c.getContext('2d')!
   if (mirror) {
     ctx.translate(c.width, 0)
     ctx.scale(-1, 1)
   }
-  ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height)
+  ctx.drawImage(video, 0, 0)
   return c
 }
 
-/** Loads an uploaded image file into a canvas, cropped to `aspect`. */
-export async function fileToCanvas(file: File, aspect: number): Promise<HTMLCanvasElement> {
+/** Loads an uploaded image file into a canvas, whole (it is framed per slot later, see `lib/crop.ts`). */
+export async function fileToCanvas(file: File): Promise<HTMLCanvasElement> {
   const bmp = await createImageBitmap(file)
-  let sw = bmp.width
-  let sh = bmp.width / aspect
-  if (sh > bmp.height) {
-    sh = bmp.height
-    sw = bmp.height * aspect
-  }
-  const scale = Math.min(1, 2000 / Math.max(sw, sh))
+  const scale = Math.min(1, 2560 / Math.max(bmp.width, bmp.height))
   const c = document.createElement('canvas')
-  c.width = Math.round(sw * scale)
-  c.height = Math.round(sh * scale)
-  c.getContext('2d')!.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, c.width, c.height)
+  c.width = Math.round(bmp.width * scale)
+  c.height = Math.round(bmp.height * scale)
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
   bmp.close()
   return c
 }

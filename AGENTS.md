@@ -61,7 +61,7 @@ zustand · react-konva · idb-keyval · vite-plugin-pwa · oxlint · prettier.
 - `cutLines?` are dashed cut guides.
 - `group` decides which section the layout appears under on the picker.
 - Use `shotAspect(layout, i)` for a shot's aspect ratio. Shots in one layout can differ (Spotlight, Collage), and
-  the booth reframes the camera per shot.
+  the booth reframes the camera preview per shot.
 - Use `ornamentScale(layout)` (`k`) to size frame ornaments, stickers, text and pen width. **Don't use
   `layout.width / 1200`**: Wide Strip is 3000px wide.
 - Keep the long side ≤ ~3700px.
@@ -92,6 +92,16 @@ zustand · react-konva · idb-keyval · vite-plugin-pwa · oxlint · prettier.
   → caption and date per footer.
 - Decorate layers Konva (stickers, text, doodles) on top and exports at the **exact** layout size; it redraws into an
   exact-size canvas to avoid off-by-a-few-pixels output.
+
+**Photo framing** (`src/lib/crop.ts`, `components/PhotoEditor.tsx`).
+
+- Shots are stored **whole** (full camera frame or upload, not cropped to the slot), so users can move, zoom and flip
+  them later in Decorate → Photos, or by double-tapping a photo on the strip.
+- `crops[i]` in the booth store holds a shot's `PhotoCrop` (`zoom`, centre `cx`/`cy`, `flip`); `null` means centred.
+  It isn't saved to prefs. Booth's `setShots` drops the crop of any shot that is retaken or replaced.
+- `cropRect()` is the **only** place the visible part is computed. The WebGL renderer (`u_crop`, flip via `u_mirror`),
+  the no-WebGL fallback and the editor all use it, so preview and export match. Pass `crop` through `renderToCanvas`,
+  and `crops` to `composeStrip`.
 
 **Modals.** `components/Modal.tsx` portals to `document.body`.
 

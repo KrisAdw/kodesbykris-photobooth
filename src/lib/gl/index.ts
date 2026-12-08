@@ -1,4 +1,5 @@
 import { getFilter } from '../filters'
+import { cropRect, type PhotoCrop } from '../crop'
 import { FilterRenderer, sourceSize, webglSupported, type DrawOptions, type Source } from './renderer'
 
 export { FilterRenderer, webglSupported, sourceSize, type Source }
@@ -18,19 +19,17 @@ function sharedRenderer() {
   return shared
 }
 
-/** Plain cover-crop, used when WebGL is unavailable. */
-function drawPlain(target: HTMLCanvasElement, source: Source, mirror?: boolean) {
+/** Plain cover-crop (plus the photo's own crop), used when WebGL is unavailable. */
+function drawPlain(target: HTMLCanvasElement, source: Source, mirror?: boolean, crop?: PhotoCrop | null) {
   const ctx = target.getContext('2d')!
   const { w, h } = sourceSize(source)
-  const scale = Math.max(target.width / w, target.height / h)
-  const sw = target.width / scale
-  const sh = target.height / scale
+  const [x, y, cw, ch] = cropRect(w / h, target.width / target.height, crop)
   ctx.save()
-  if (mirror) {
+  if (!!mirror !== !!crop?.flip) {
     ctx.translate(target.width, 0)
     ctx.scale(-1, 1)
   }
-  ctx.drawImage(source, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, target.width, target.height)
+  ctx.drawImage(source, x * w, y * h, cw * w, ch * h, 0, 0, target.width, target.height)
   ctx.restore()
 }
 
@@ -48,6 +47,6 @@ export function renderToCanvas(
   const r = sharedRenderer()
   if (r && r.draw(source, filterId, { ...opts, width: out.width, height: out.height })) {
     out.getContext('2d')!.drawImage(r.canvas, 0, 0)
-  } else drawPlain(out, source, opts.mirror)
+  } else drawPlain(out, source, opts.mirror, opts.crop)
   return out
 }

@@ -129,10 +129,16 @@ export default function Booth() {
     }
   }, [stream])
 
+  /** Replaces the shots; a shot that changed loses its framing from Decorate. */
+  const setShots = (next: (HTMLCanvasElement | null)[]) => {
+    const { shots, crops } = useBooth.getState()
+    set({ shots: next, crops: next.map((s, i) => (s && s === shots[i] ? (crops[i] ?? null) : null)) })
+  }
+
   const putShot = (index: number, c: HTMLCanvasElement) => {
     const next = Array.from({ length: layout.shots }, (_, i) => useBooth.getState().shots[i] ?? null)
     next[index] = c
-    set({ shots: next })
+    setShots(next)
   }
 
   const takeShot = async (index: number) => {
@@ -146,7 +152,7 @@ export default function Booth() {
     setCount(null)
     const v = videoRef.current
     if (abort.current || !v || !v.videoWidth) return false
-    putShot(index, captureFrame(v, shotAspect(layout, index), mirror))
+    putShot(index, captureFrame(v, mirror))
     shutter()
     setFlash(true)
     setTimeout(() => setFlash(false), 180)
@@ -164,7 +170,7 @@ export default function Booth() {
   const runAll = async () => {
     unlockAudio()
     abort.current = false
-    set({ shots: Array(layout.shots).fill(null) })
+    setShots(Array(layout.shots).fill(null))
     setPhase('running')
     for (let i = 0; i < layout.shots; i++) {
       if (!(await takeShot(i))) break
@@ -195,9 +201,9 @@ export default function Booth() {
     const next = [...slots]
     const empties = next.map((s, i) => (s ? -1 : i)).filter((i) => i >= 0)
     const targets = (empties.length ? empties : next.map((_, i) => i)).slice(0, files.length)
-    const canvases = await Promise.all(targets.map((t, k) => fileToCanvas(files[k], shotAspect(layout, t))))
+    const canvases = await Promise.all(targets.map((_, k) => fileToCanvas(files[k])))
     canvases.forEach((c, k) => (next[targets[k]] = c))
-    set({ shots: next })
+    setShots(next)
     if (next.every(Boolean)) setPhase('review')
     if (fileRef.current) fileRef.current.value = ''
   }
@@ -374,7 +380,13 @@ export default function Booth() {
               >
                 {shot ? (
                   <>
-                    <ShotThumb shot={shot} filter={filterId} strength={filterStrength} />
+                    <ShotThumb
+                      shot={shot}
+                      filter={filterId}
+                      strength={filterStrength}
+                      aspect={shotAspect(layout, i)}
+                      seed={i + 1}
+                    />
                     {stream && !running && (
                       <span className="absolute inset-0 grid place-items-center bg-ink/30 text-white opacity-0 transition group-hover:opacity-100">
                         <RotateCcw size={18} />

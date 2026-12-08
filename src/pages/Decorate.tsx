@@ -1,19 +1,23 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Stage, Layer, Image as KImage, Text as KText, Line, Transformer } from 'react-konva'
 import Konva from 'konva'
-import { ArrowLeft, Brush, Check, Eraser, Frame as FrameIcon, Palette, Smile, Trash2, Type, Undo2 } from 'lucide-react'
+import { ArrowLeft, Brush, Check, Crop, Eraser, Frame as FrameIcon, Palette, Smile, Trash2, Type, Undo2 } from 'lucide-react'
 import { useBooth, uid, type DecorItem } from '../store/booth'
-import { getLayout, ornamentScale } from '../lib/layouts'
+import { getLayout, ornamentScale, shotAspect } from '../lib/layouts'
 import { FRAMES } from '../lib/frames'
 import { STICKERS, loadStickerImage, stickerUrl } from '../lib/stickers'
 import { canvasToBlob, composeStrip, loadFonts } from '../lib/compose'
 import { chime } from '../lib/sound'
 import FilterPicker from '../components/FilterPicker'
 import ThemePicker from '../components/ThemePicker'
+import ShotThumb from '../components/ShotThumb'
+import PhotoEditor from '../components/PhotoEditor'
+import { isDefaultCrop } from '../lib/crop'
 import { useDragScroll } from '../lib/dragScroll'
 
-type Tab = 'frame' | 'filter' | 'stickers' | 'text' | 'draw'
+type Tab = 'photos' | 'frame' | 'filter' | 'stickers' | 'text' | 'draw'
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
+  { id: 'photos', label: 'Photos', icon: <Crop size={18} /> },
   { id: 'frame', label: 'Frame', icon: <FrameIcon size={18} /> },
   { id: 'filter', label: 'Filter', icon: <Palette size={18} /> },
   { id: 'stickers', label: 'Stickers', icon: <Smile size={18} /> },
@@ -106,7 +110,7 @@ function TextNode({ item, draggable, onSelect, onChange }: NodeProps & { item: E
 
 export default function Decorate() {
   const st = useBooth()
-  const { layoutId, shots, filterId, filterStrength, frameId, caption, showDate, items, strokes, set, go, setResult } = st
+  const { layoutId, shots, crops, filterId, filterStrength, frameId, caption, showDate, items, strokes, set, go, setResult } = st
   const layout = getLayout(layoutId)
   const k = ornamentScale(layout)
   // middle of the first strip, so stickers never straddle a double strip's cut line
@@ -120,6 +124,10 @@ export default function Decorate() {
   const [text, setText] = useState('')
   const [textColor, setTextColor] = useState(INKS[0])
   const [pen, setPen] = useState({ color: INKS[2], width: 14 })
+  // Photo editor: `key` changes each time it opens, so its draft starts from the saved crop.
+  const [editor, setEditor] = useState({ index: 0, open: false, key: 0 })
+  const openEditor = (index: number) => setEditor((e) => ({ index, open: true, key: e.key + 1 }))
+  const closeEditor = () => setEditor((e) => ({ ...e, open: false }))
   const drawing = useRef(false)
 
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -140,6 +148,7 @@ export default function Decorate() {
     composeStrip({
       layout,
       shots: shots as HTMLCanvasElement[],
+      crops,
       filter: filterId,
       filterStrength,
       frame: frameId,
@@ -149,7 +158,7 @@ export default function Decorate() {
     return () => {
       live = false
     }
-  }, [complete, layout, shots, filterId, filterStrength, frameId, caption, showDate])
+  }, [complete, layout, shots, crops, filterId, filterStrength, frameId, caption, showDate])
 
   useEffect(() => void loadFonts(), [])
 
@@ -256,6 +265,16 @@ export default function Decorate() {
   }
   const onUp = () => (drawing.current = false)
 
+  // Double-tap / double-click a photo on the strip to adjust it.
+  const onPhotoDblTap = () => {
+    if (drawMode) return
+    const p = toBase()
+    if (!p) return
+    const [x, y] = p
+    const slot = layout.slots.find((s) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h)
+    if (slot) openEditor(slot.shot)
+  }
+
   const done = async () => {
     const stage = stageRef.current
     if (!stage) return
@@ -304,7 +323,18 @@ export default function Decorate() {
                 onTouchEnd={onUp}
                 onMouseLeave={onUp}
               >
-                <Layer listening>{base && <KImage name="base" image={base} width={layout.width} height={layout.height} />}</Layer>
+                <Layer listening>
+                  {base && (
+                    <KImage
+                      name="base"
+                      image={base}
+                      width={layout.width}
+                      height={layout.height}
+                      onDblClick={onPhotoDblTap}
+                      onDblTap={onPhotoDblTap}
+                    />
+                  )}
+                </Layer>
                 <Layer listening={!drawMode}>
                   {strokes.map((s) => (
                     <Line
@@ -433,6 +463,42 @@ export default function Decorate() {
             </div>
           )}
 
+          {tab === 'photos' && (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-ink-soft">
+                Tap a photo to move, zoom or flip it. You can also double-tap it on the strip.
+              </p>
+              <div className={`grid gap-2.5 ${layout.shots === 1 ? 'grid-cols-2' : 'grid-cols-3 lg:grid-cols-2'}`}>
+                {shots.map(
+                  (shot, i) =>
+                    shot && (
+                      <button
+                        key={i}
+                        onClick={() => openEditor(i)}
+                        className="flex flex-col items-center gap-1 transition active:scale-95"
+                        aria-label={`Adjust photo ${i + 1}`}
+                      >
+                        <span
+                          className={`relative block w-full overflow-hidden rounded-xl border-4 ${isDefaultCrop(crops[i]) ? 'border-white' : 'border-blush'} bg-lilac/30 shadow-[var(--shadow-pop)]`}
+                          style={{ aspectRatio: shotAspect(layout, i) }}
+                        >
+                          <ShotThumb
+                            shot={shot}
+                            filter={filterId}
+                            strength={filterStrength}
+                            aspect={shotAspect(layout, i)}
+                            crop={crops[i]}
+                            seed={i + 1}
+                          />
+                        </span>
+                        <span className="text-xs">Photo {i + 1}</span>
+                      </button>
+                    ),
+                )}
+              </div>
+            </div>
+          )}
+
           {tab === 'filter' && (
             <FilterPicker
               value={filterId}
@@ -521,6 +587,24 @@ export default function Decorate() {
           </button>
         </div>
       </aside>
+
+      <PhotoEditor
+        key={editor.key}
+        open={editor.open}
+        index={editor.index}
+        shot={shots[editor.index] ?? null}
+        aspect={shotAspect(layout, editor.index)}
+        filter={filterId}
+        strength={filterStrength}
+        crop={crops[editor.index] ?? null}
+        onSave={(crop) => {
+          const next = Array.from({ length: layout.shots }, (_, i) => crops[i] ?? null)
+          next[editor.index] = isDefaultCrop(crop) ? null : crop
+          set({ crops: next })
+          closeEditor()
+        }}
+        onClose={closeEditor}
+      />
     </div>
   )
 }
