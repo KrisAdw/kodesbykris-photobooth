@@ -1,0 +1,121 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-pink: #ffc8dd;
+  --color-blush: #ffafcc;
+  --color-lilac: #cdb4db;
+  --color-sky: #bde0fe;
+  --color-baby: #a2d2ff;
+  --color-cream: #fff8f0;
+  --color-ink: #5a4a6b;
+  --color-ink-soft: #8a7a9b;
+  --color-mint: #c8f0dc;
+  --color-butter: #fff1b8;
+
+  --font-display: 'Fredoka', ui-rounded, system-ui, sans-serif;
+  --font-body: 'Nunito', ui-rounded, system-ui, sans-serif;
+  --font-hand: 'Gaegu', 'Comic Sans MS', cursive;
+
+  --radius-blob: 2rem;
+  --shadow-soft: 0 8px 24px -8px rgb(90 74 107 / 0.25);
+  --shadow-pop: 0 5px 0 0 rgb(90 74 107 / 0.18);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100dvh;
+  }
+  body {
+    @apply bg-cream font-body text-ink antialiased;
+    background-image:
+      radial-gradient(circle at 10% 10%, #ffe3ee 0, transparent 40%),
+      radial-gradient(circle at 90% 20%, #e8dcf3 0, transparent 40%),
+      radial-gradient(circle at 50% 100%, #dcefff 0, transparent 50%);
+    background-attachment: fixed;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-lilac);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 font-display text-lg font-medium transition-transform select-none disabled:opacity-50 disabled:pointer-events-none;
+    box-shadow: var(--shadow-pop);
+  }
+  .btn:active {
+    transform: translateY(3px) scale(0.97);
+    box-shadow: 0 2px 0 0 rgb(90 74 107 / 0.18);
+  }
+  .btn-primary {
+    @apply bg-blush text-ink;
+  }
+  .btn-secondary {
+    @apply bg-white text-ink;
+  }
+  .btn-danger {
+    @apply bg-[#C93A66] text-white;
+  }
+  .btn-lilac {
+    @apply bg-lilac text-ink;
+  }
+  .btn-icon {
+    @apply inline-flex size-12 items-center justify-center rounded-full bg-white text-ink transition-transform;
+    box-shadow: var(--shadow-pop);
+  }
+  .btn-icon:active {
+    transform: translateY(3px) scale(0.95);
+  }
+  .card {
+    @apply rounded-[var(--radius-blob)] bg-white/80 backdrop-blur;
+    box-shadow: var(--shadow-soft);
+  }
+  .chip {
+    @apply rounded-full border-2 border-transparent bg-white px-4 py-2 font-display text-sm whitespace-nowrap transition;
+  }
+  .chip[data-active='true'] {
+    @apply border-ink bg-pink;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-14px) rotate(8deg);
+  }
+}
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
