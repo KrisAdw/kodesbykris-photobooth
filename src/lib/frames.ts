@@ -11,7 +11,7 @@ export type Frame = {
   category: 'theme' | 'basic'
   /** CSS background for the picker swatch (basic frames) */
   swatch: string
-  /** Paints the whole strip behind the photos. `k` = layout.width / 1200. */
+  /** Paints the whole strip behind the photos. `k` = ornamentScale(layout). */
   background: (ctx: CanvasRenderingContext2D, layout: Layout, k: number) => void
   /** Border drawn behind each photo. */
   mat: { color: string; pad: number; style: 'plain' | 'scallop' | 'none'; shadow?: string }

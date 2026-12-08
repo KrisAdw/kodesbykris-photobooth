@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, Camera, FlipHorizontal2, ImagePlus, RotateCcw, Sparkles, Square, SwitchCamera } from 'lucide-react'
 import { useBooth } from '../store/booth'
-import { getLayout } from '../lib/layouts'
+import { getLayout, shotAspect } from '../lib/layouts'
 import { getFilter } from '../lib/filters'
 import { FilterRenderer, shaderFor, webglSupported } from '../lib/gl'
 import { CameraError, captureFrame, fileToCanvas, openCamera, stopStream } from '../lib/camera'
@@ -21,7 +21,7 @@ export default function Booth() {
   const videoRef = useRef<HTMLVideoElement>(null)
   const previewRef = useRef<HTMLCanvasElement>(null)
   const rendererRef = useRef<FilterRenderer | null>(null)
-  const live = useRef({ filterId, strength: filterStrength, mirror, aspect: layout.aspect })
+  const live = useRef({ filterId, strength: filterStrength, mirror, aspect: shotAspect(layout, 0) })
   const [sample, setSample] = useState<{ canvas: HTMLCanvasElement; key: number } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const abort = useRef(false)
@@ -35,6 +35,11 @@ export default function Booth() {
   const [active, setActive] = useState<number | null>(null)
 
   const slots = Array.from({ length: layout.shots }, (_, i) => shots[i] ?? null)
+  // The camera frames to the shot being taken (or the next empty one): in mixed layouts
+  // like Spotlight the big photo is landscape and the small ones are square.
+  const firstEmpty = slots.findIndex((s) => !s)
+  const focus = phase === 'running' && active !== null && !slots[active] ? active : firstEmpty >= 0 ? firstEmpty : (active ?? 0)
+  const aspect = shotAspect(layout, focus)
   const allTaken = slots.every(Boolean)
 
   // Open the camera; reopen when switching front/back. Always release it on leave.
@@ -66,8 +71,8 @@ export default function Booth() {
 
   // Settings the render loop reads every frame, without restarting it.
   useEffect(() => {
-    live.current = { filterId, strength: filterStrength, mirror, aspect: layout.aspect }
-  }, [filterId, filterStrength, mirror, layout.aspect])
+    live.current = { filterId, strength: filterStrength, mirror, aspect }
+  }, [filterId, filterStrength, mirror, aspect])
 
   // Live preview: draw each camera frame through the filter shader (same engine as the export).
   useEffect(() => {
@@ -141,7 +146,7 @@ export default function Booth() {
     setCount(null)
     const v = videoRef.current
     if (abort.current || !v || !v.videoWidth) return false
-    putShot(index, captureFrame(v, layout.aspect, mirror))
+    putShot(index, captureFrame(v, shotAspect(layout, index), mirror))
     shutter()
     setFlash(true)
     setTimeout(() => setFlash(false), 180)
@@ -187,11 +192,11 @@ export default function Booth() {
 
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return
-    const canvases = await Promise.all([...files].map((f) => fileToCanvas(f, layout.aspect)))
     const next = [...slots]
     const empties = next.map((s, i) => (s ? -1 : i)).filter((i) => i >= 0)
-    const targets = empties.length ? empties : next.map((_, i) => i)
-    canvases.slice(0, targets.length).forEach((c, k) => (next[targets[k]] = c))
+    const targets = (empties.length ? empties : next.map((_, i) => i)).slice(0, files.length)
+    const canvases = await Promise.all(targets.map((t, k) => fileToCanvas(files[k], shotAspect(layout, t))))
+    canvases.forEach((c, k) => (next[targets[k]] = c))
     set({ shots: next })
     if (next.every(Boolean)) setPhase('review')
     if (fileRef.current) fileRef.current.value = ''
@@ -205,7 +210,7 @@ export default function Booth() {
       <section className="flex min-w-0 flex-col items-center gap-3">
         <div
           className="relative overflow-hidden rounded-[2rem] border-8 border-white bg-lilac/40 shadow-[var(--shadow-soft)]"
-          style={{ aspectRatio: layout.aspect, width: `min(100%, calc(62dvh * ${layout.aspect}))` }}
+          style={{ aspectRatio: aspect, width: `min(100%, calc(62dvh * ${aspect}))` }}
         >
           {!error && (
             <video
@@ -355,7 +360,7 @@ export default function Booth() {
             </button>
           </div>
           <div
-            className={`grid gap-2 ${layout.shots === 1 ? 'grid-cols-2' : layout.shots === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}
+            className={`grid items-start gap-2 ${layout.shots === 1 ? 'grid-cols-2' : layout.shots % 3 === 0 ? 'grid-cols-3' : 'grid-cols-4'}`}
           >
             {slots.map((shot, i) => (
               <button
@@ -363,7 +368,7 @@ export default function Booth() {
                 disabled={running || !shot || !stream}
                 onClick={() => retake(i)}
                 className={`group relative overflow-hidden rounded-xl border-4 bg-lilac/30 ${active === i && running ? 'border-blush' : 'border-white'}`}
-                style={{ aspectRatio: layout.aspect }}
+                style={{ aspectRatio: shotAspect(layout, i) }}
                 aria-label={shot ? `Retake photo ${i + 1}` : `Photo ${i + 1}`}
                 title={shot ? 'Tap to retake' : undefined}
               >

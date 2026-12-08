@@ -74,9 +74,10 @@ const sakura: Frame = {
       const [bx, by] = i % 2 ? c.bl : c.br
       flower(ctx, bx - dir * 10 * k, by - 6 * k, 52 * k, i + 2, '#FFC4D6')
     })
-    const f = l.footer
-    flower(ctx, 70 * k, f.y + f.h * 0.55, 46 * k, 0.3, '#FFB7CE')
-    flower(ctx, l.width - 70 * k, f.y + f.h * 0.45, 40 * k, 1.1, '#FFD3E0')
+    for (const f of l.footers) {
+      flower(ctx, f.x + 70 * k, f.y + f.h * 0.55, 46 * k, 0.3, '#FFB7CE')
+      flower(ctx, f.x + f.w - 70 * k, f.y + f.h * 0.45, 40 * k, 1.1, '#FFD3E0')
+    }
   },
   caption: { family: GAEGU, weight: 700, color: '#8E4A6B', maxW: 0.75 },
   date: { family: FREDOKA, color: '#B0688A' },
@@ -104,9 +105,10 @@ const bakery: Frame = {
       if (i % 2) drawArt(ctx, art.cherry, c.tl[0] + 6 * k, c.tl[1] + 6 * k, 140 * k, -0.35)
       else drawArt(ctx, art.strawberry, c.tr[0] - 6 * k, c.tr[1] + 4 * k, 140 * k, 0.3)
     })
-    const f = l.footer
-    drawArt(ctx, art['heart-pink'], 80 * k, f.y + f.h * 0.5, 70 * k, -0.3)
-    drawArt(ctx, art['heart-pink'], l.width - 80 * k, f.y + f.h * 0.5, 70 * k, 0.3)
+    for (const f of l.footers) {
+      drawArt(ctx, art['heart-pink'], f.x + 80 * k, f.y + f.h * 0.5, 70 * k, -0.3)
+      drawArt(ctx, art['heart-pink'], f.x + f.w - 80 * k, f.y + f.h * 0.5, 70 * k, 0.3)
+    }
   },
   caption: { family: GAEGU, weight: 700, color: '#B5476B', maxW: 0.78 },
   date: { family: FREDOKA, color: '#C77D98' },
@@ -152,9 +154,10 @@ const y2k: Frame = {
       const [sx, sy] = i % 2 ? c.br : c.bl
       drawArt(ctx, art.sparkles, sx, sy - 10 * k, 110 * k)
     })
-    const f = l.footer
-    sparkle4(ctx, 90 * k, f.y + f.h * 0.4, 34 * k, '#FFFFFF')
-    sparkle4(ctx, l.width - 90 * k, f.y + f.h * 0.6, 28 * k, '#FFFFFF')
+    for (const f of l.footers) {
+      sparkle4(ctx, f.x + 90 * k, f.y + f.h * 0.4, 34 * k, '#FFFFFF')
+      sparkle4(ctx, f.x + f.w - 90 * k, f.y + f.h * 0.6, 28 * k, '#FFFFFF')
+    }
   },
   caption: { family: FREDOKA, weight: 700, color: '#FFFFFF', outline: '#9B6BE0', maxW: 0.8 },
   date: { family: FREDOKA, color: '#7A4FC0' },
@@ -172,16 +175,22 @@ const film: Frame = {
   photoRadius: 6,
   overlay: (ctx, l) => {
     const inset = Math.min(l.slots[0].x, 90) / 2
-    sprockets(ctx, l.width, l.height, inset, 'rgba(243,233,220,0.92)')
+    const edges = [0, ...(l.cutLines ?? []), l.width]
+    for (let j = 0; j < edges.length - 1; j++) {
+      ctx.save()
+      ctx.translate(edges[j], 0)
+      sprockets(ctx, edges[j + 1] - edges[j], l.height, inset, 'rgba(243,233,220,0.92)')
+      ctx.restore()
+    }
     ctx.fillStyle = '#FFB347'
     ctx.font = `700 24px ${MONO}`
     ctx.textBaseline = 'middle'
-    l.slots.forEach((s, i) => {
+    l.slots.forEach((s) => {
       const y = s.y + s.h + 20
       ctx.textAlign = 'left'
-      ctx.fillText(`▸ ${i + 1}A`, s.x + 6, y)
+      ctx.fillText(`▸ ${s.shot + 1}A`, s.x + 6, y)
       ctx.textAlign = 'right'
-      ctx.fillText(`${(i + 1) * 2 + 10}`, s.x + s.w - 6, y)
+      ctx.fillText(`${(s.shot + 1) * 2 + 10}`, s.x + s.w - 6, y)
     })
     ctx.textAlign = 'left'
   },
@@ -224,16 +233,17 @@ const scrapbook: Frame = {
       washiTape(ctx, a[0], a[1], 190 * k, 52 * k, sa, t1[0], t1[1])
       washiTape(ctx, b[0], b[1], 190 * k, 52 * k, sa, t2[0], t2[1])
     })
-    const f = l.footer
-    ctx.strokeStyle = '#B5476B'
-    ctx.lineWidth = 5 * k
-    ctx.lineJoin = 'round'
-    for (const [x, y, s] of [
-      [80 * k, f.y + f.h * 0.35, 54 * k],
-      [l.width - 90 * k, f.y + f.h * 0.45, 44 * k],
-    ]) {
-      heartPath(ctx, x, y, s)
-      ctx.stroke()
+    for (const f of l.footers) {
+      ctx.strokeStyle = '#B5476B'
+      ctx.lineWidth = 5 * k
+      ctx.lineJoin = 'round'
+      for (const [x, y, s] of [
+        [f.x + 80 * k, f.y + f.h * 0.35, 54 * k],
+        [f.x + f.w - 90 * k, f.y + f.h * 0.45, 44 * k],
+      ]) {
+        heartPath(ctx, x, y, s)
+        ctx.stroke()
+      }
     }
   },
   caption: { family: GAEGU, weight: 700, color: '#5A4033', maxW: 0.78 },
@@ -305,9 +315,10 @@ const starry: Frame = {
       const [x, y] = i % 2 ? c.tr : c.tl
       drawArt(ctx, art['star-yellow'], x, y + 6 * k, 100 * k, i % 2 ? 0.3 : -0.3)
     })
-    const f = l.footer
-    sparkle4(ctx, 80 * k, f.y + f.h * 0.5, 26 * k, '#FFF1B8')
-    sparkle4(ctx, l.width - 80 * k, f.y + f.h * 0.4, 32 * k, '#FFF1B8')
+    for (const f of l.footers) {
+      sparkle4(ctx, f.x + 80 * k, f.y + f.h * 0.5, 26 * k, '#FFF1B8')
+      sparkle4(ctx, f.x + f.w - 80 * k, f.y + f.h * 0.4, 32 * k, '#FFF1B8')
+    }
   },
   caption: { family: GAEGU, weight: 700, color: '#FFF1B8', maxW: 0.8 },
   date: { family: FREDOKA, color: '#FFE3EE' },
@@ -348,9 +359,10 @@ const birthday: Frame = {
       const c = corners(s)
       drawArt(ctx, art['heart-pink'], c.br[0] - 4 * k, c.br[1] - 4 * k, 90 * k, 0.3)
     })
-    const f = l.footer
-    balloon(ctx, 78 * k, f.y + f.h * 0.3, 40 * k, '#FFAFCC')
-    balloon(ctx, l.width - 78 * k, f.y + f.h * 0.36, 36 * k, '#CDB4DB')
+    for (const f of l.footers) {
+      balloon(ctx, f.x + 78 * k, f.y + f.h * 0.3, 40 * k, '#FFAFCC')
+      balloon(ctx, f.x + f.w - 78 * k, f.y + f.h * 0.36, 36 * k, '#CDB4DB')
+    }
   },
   caption: { family: FREDOKA, weight: 700, color: '#E26D9B', maxW: 0.72 },
   date: { family: FREDOKA, color: '#8A7A9B' },

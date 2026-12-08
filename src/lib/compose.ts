@@ -1,7 +1,7 @@
 import type { FilterId } from './filters'
 import { renderToCanvas } from './gl'
 import { getFrame, type ArtMap, type Frame, type FrameId } from './frames'
-import type { Layout, Rect } from './layouts'
+import { ornamentScale, type Layout, type Rect } from './layouts'
 import { scallopRect } from './ornaments'
 import { STICKERS, loadStickerImage } from './stickers'
 
@@ -130,7 +130,7 @@ export async function composeStrip(o: ComposeOptions): Promise<HTMLCanvasElement
   const frame = getFrame(o.frame)
   const art = await loadArt(frame)
   const scale = o.scale ?? 1
-  const k = layout.width / 1200
+  const k = ornamentScale(layout)
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(layout.width * scale)
   canvas.height = Math.round(layout.height * scale)
@@ -142,14 +142,14 @@ export async function composeStrip(o: ComposeOptions): Promise<HTMLCanvasElement
   ctx.restore()
 
   const radius = frame.photoRadius ?? layout.radius
-  layout.slots.forEach((slot, i) => {
+  layout.slots.forEach((slot) => {
     drawMat(ctx, frame, slot, radius, k)
-    const shot = o.shots[i]
+    const shot = o.shots[slot.shot]
     ctx.save()
     roundRect(ctx, slot, radius)
     ctx.clip()
-    if (shot) ctx.drawImage(filteredPhoto(shot, slot, o.filter, o.filterStrength ?? 100, i + 1), slot.x, slot.y)
-    else drawPlaceholder(ctx, slot, i)
+    if (shot) ctx.drawImage(filteredPhoto(shot, slot, o.filter, o.filterStrength ?? 100, slot.shot + 1), slot.x, slot.y)
+    else drawPlaceholder(ctx, slot, slot.shot)
     ctx.restore()
   })
 
@@ -159,17 +159,37 @@ export async function composeStrip(o: ComposeOptions): Promise<HTMLCanvasElement
     ctx.restore()
   }
 
-  // footer
-  const f = layout.footer
+  if (layout.cutLines) drawCutLines(ctx, layout, frame.caption.color, k)
+
+  for (const f of layout.footers) drawFooter(ctx, f, frame, o.caption, o.showDate)
+  return canvas
+}
+
+function drawCutLines(ctx: CanvasRenderingContext2D, layout: Layout, color: string, k: number) {
+  ctx.save()
+  ctx.strokeStyle = color
+  ctx.globalAlpha = 0.35
+  ctx.lineWidth = 3 * k
+  ctx.setLineDash([18 * k, 14 * k])
+  for (const x of layout.cutLines!) {
+    ctx.beginPath()
+    ctx.moveTo(x, 20 * k)
+    ctx.lineTo(x, layout.height - 20 * k)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+function drawFooter(ctx: CanvasRenderingContext2D, f: Rect, frame: Frame, caption: string, showDate: boolean) {
   const cx = f.x + f.w / 2
-  const hasDate = o.showDate
+  const hasDate = showDate
   const captionSize = Math.round(f.h * 0.32)
   const dateSize = Math.round(f.h * 0.15)
   const captionY = f.y + f.h * (hasDate ? 0.45 : 0.55)
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  if (o.caption.trim()) {
+  if (caption.trim()) {
     const c = frame.caption
     ctx.fillStyle = c.color
     if (c.outline) {
@@ -177,7 +197,7 @@ export async function composeStrip(o: ComposeOptions): Promise<HTMLCanvasElement
       ctx.lineWidth = captionSize * 0.14
       ctx.lineJoin = 'round'
     }
-    fitText(ctx, o.caption.trim(), cx, captionY, f.w * (c.maxW ?? 0.88), captionSize, c.family, c.weight, !!c.outline)
+    fitText(ctx, caption.trim(), cx, captionY, f.w * (c.maxW ?? 0.88), captionSize, c.family, c.weight, !!c.outline)
   }
   if (hasDate) {
     const d = frame.date
@@ -188,7 +208,6 @@ export async function composeStrip(o: ComposeOptions): Promise<HTMLCanvasElement
     ctx.fillText(text, cx, f.y + f.h * 0.75)
     ctx.globalAlpha = 1
   }
-  return canvas
 }
 
 const previewCache = new Map<string, Promise<string>>()

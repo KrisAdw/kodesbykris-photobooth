@@ -3,7 +3,7 @@ import { Stage, Layer, Image as KImage, Text as KText, Line, Transformer } from 
 import Konva from 'konva'
 import { ArrowLeft, Brush, Check, Eraser, Frame as FrameIcon, Palette, Smile, Trash2, Type, Undo2 } from 'lucide-react'
 import { useBooth, uid, type DecorItem } from '../store/booth'
-import { getLayout } from '../lib/layouts'
+import { getLayout, ornamentScale } from '../lib/layouts'
 import { FRAMES } from '../lib/frames'
 import { STICKERS, loadStickerImage, stickerUrl } from '../lib/stickers'
 import { canvasToBlob, composeStrip, loadFonts } from '../lib/compose'
@@ -107,6 +107,9 @@ export default function Decorate() {
   const st = useBooth()
   const { layoutId, shots, filterId, filterStrength, frameId, caption, showDate, items, strokes, set, go, setResult } = st
   const layout = getLayout(layoutId)
+  const k = ornamentScale(layout)
+  // middle of the first strip, so stickers never straddle a double strip's cut line
+  const centerX = (layout.cutLines?.[0] ?? layout.width) / 2
 
   const [tab, setTab] = useState<Tab>('stickers')
   const [base, setBase] = useState<HTMLCanvasElement | null>(null)
@@ -182,9 +185,9 @@ export default function Decorate() {
           kind: 'sticker',
           id,
           stickerId,
-          x: layout.width / 2 + jitter(),
+          x: centerX + jitter(),
           y: Math.min(layout.height * 0.5, layout.slots[0].y + layout.slots[0].h / 2) + jitter(),
-          size: layout.width * 0.24,
+          size: 288 * k,
           rotation: Math.round((Math.random() - 0.5) * 24),
           scale: 1,
         },
@@ -204,9 +207,9 @@ export default function Decorate() {
           id,
           text: text.trim(),
           color: textColor,
-          x: layout.width / 2,
+          x: centerX,
           y: layout.slots[0].y + layout.slots[0].h * 0.8,
-          size: layout.width * 0.1,
+          size: 120 * k,
           rotation: -4,
           scale: 1,
         },
@@ -233,7 +236,7 @@ export default function Decorate() {
       if (!p) return
       drawing.current = true
       set({
-        strokes: [...strokes, { id: uid(), color: pen.color, width: pen.width * (layout.width / 1200), points: [...p, ...p] }],
+        strokes: [...strokes, { id: uid(), color: pen.color, width: pen.width * k, points: [...p, ...p] }],
       })
       return
     }
